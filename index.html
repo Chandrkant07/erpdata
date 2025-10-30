@@ -94,9 +94,13 @@
     </div>
 
     <script>
-        // --- GLOBAL VARIABLES ---
-        let students = []; // This will be populated from the JSON file
-        let sgpaChart = null; // To hold the chart instance
+    // --- GLOBAL VARIABLES ---
+    let students = []; // This will be populated from the JSON file
+    let sgpaChart = null; // To hold the chart instance
+    // Fallback image used when a student photo can't be loaded
+    const FALLBACK_IMAGE_URL = 'https://placehold.co/400x500/94a3b8/ffffff?text=Image+Not+Found';
+    // Local proxy (run the small server we'll add) - change port if you run the proxy on a different port
+    const PROXY_BASE = 'http://localhost:5000';
 
         // --- DOM ELEMENTS ---
         const searchInput = document.getElementById('search-input');
@@ -190,12 +194,15 @@
                     <div class="md:flex">
                         <!-- Student Photo -->
                         <div class="md:w-1/3">
-                            <img 
-                                src="${imageUrl}" 
-                                alt="Photo of ${student.name}" 
-                                class="w-full h-full object-cover"
-                                onerror="this.onerror=null;this.src='${fallbackImageUrl}';"
-                            >
+                            <!-- fixed height container so image area doesn't collapse -->
+                            <div class="w-full h-80 md:h-auto md:max-h-96 overflow-hidden rounded-tl-xl rounded-bl-xl">
+                                <img
+                                    id="student-photo"
+                                    src="${FALLBACK_IMAGE_URL}"
+                                    alt="Photo of ${student.name}"
+                                    class="w-full h-full object-cover"
+                                >
+                            </div>
                         </div>
 
                         <!-- Student Details -->
@@ -234,6 +241,12 @@
                 </div>
             `;
             
+            // Attempt to load the student's photo (tries id-based endpoints first, then roll-based variants)
+            const photoEl = document.getElementById('student-photo');
+            if (photoEl) {
+                loadStudentPhoto(student.rollNo, photoEl, student.id);
+            }
+
             // Create the chart if there's data
             if (hasSgpas) {
                 createSgpaChart(student.sgpas);
@@ -301,6 +314,72 @@
                     }
                 }
             });
+        }
+
+        /**
+         * Try loading student photo from multiple filename variants (.jpg, .JPG, .jpeg, .png).
+         * Uses an Image() tester to verify the URL before assigning to the displayed <img>.
+         * @param {string} rollNo
+         * @param {HTMLImageElement} imgElement
+         */
+        function loadStudentPhoto(rollNo, imgElement, id) {
+            if (!imgElement || (!rollNo && !id)) {
+                if (imgElement) imgElement.src = FALLBACK_IMAGE_URL;
+                return;
+            }
+
+            // Try id-based endpoints first (common server patterns), then roll-based file paths
+            const variants = [];
+
+            if (id) {
+                // try the local proxy first (bypasses CORS/hotlinking)
+                try {
+                    variants.push(`${PROXY_BASE}/image/${id}`);
+                } catch (e) {
+                    // ignore if PROXY_BASE isn't reachable; we'll still try ERP URLs
+                }
+
+                variants.push(`https://gietuerp.in/Student/StudentPhoto?id=${id}`);
+                variants.push(`https://gietuerp.in/Student/GetStudentPhoto?id=${id}`);
+                // The academic details page sometimes contains the image or redirects; try it as well
+                variants.push(`https://gietuerp.in/Student/StudentAcademicDetails?id=${id}`);
+                variants.push(`https://gietuerp.in/StudentDocuments/${id}.jpg`);
+                variants.push(`https://gietuerp.in/StudentDocuments/${id}.JPG`);
+            }
+
+            if (rollNo) {
+                variants.push(`https://gietuerp.in/StudentDocuments/${rollNo}/${rollNo}.jpg`);
+                variants.push(`https://gietuerp.in/StudentDocuments/${rollNo}/${rollNo}.JPG`);
+                variants.push(`https://gietuerp.in/StudentDocuments/${rollNo}/${rollNo}.jpeg`);
+                variants.push(`https://gietuerp.in/StudentDocuments/${rollNo}/${rollNo}.png`);
+            }
+
+            let i = 0;
+
+            function tryNext() {
+                if (i >= variants.length) {
+                    imgElement.src = FALLBACK_IMAGE_URL;
+                    return;
+                }
+
+                const url = variants[i];
+                const tester = new Image();
+
+                tester.onload = function () {
+                    // Found a working image; assign to the visible element
+                    imgElement.src = url;
+                };
+
+                tester.onerror = function () {
+                    i += 1;
+                    tryNext();
+                };
+
+                // Start loading the tester image
+                tester.src = url;
+            }
+
+            tryNext();
         }
 
         /**

@@ -1,0 +1,12 @@
+node_modules/
+.env
+.env.*
+dist/
+build/
+*.log
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+.DS_Store
+Thumbs.db
+how --name-only HEAD

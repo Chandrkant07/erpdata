@@ -1,0 +1,15 @@
+{
+  "name": "giet-image-proxy",
+  "version": "1.0.0",
+  "description": "Simple proxy to fetch GIET ERP student images and bypass CORS/hotlinking for development",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "cheerio": "^1.0.0-rc.12",
+    "cors": "^2.8.5",
+    "express": "^4.18.2",
+    "node-fetch": "^2.6.7"
+  }
+}
